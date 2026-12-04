@@ -252,7 +252,18 @@ nav.tabs .badge.show{display:grid}
 .seg button.on.u3{background:var(--neg);border-color:var(--neg);color:#fff}
 .seg button.on.u2{background:var(--gold);border-color:var(--gold);color:#fff}
 .seg button.on.u1{background:var(--blue);border-color:var(--blue);color:#fff}
-@media(max-width:520px){ nav.tabs{padding-left:4px;padding-right:4px} nav.tabs button{padding:4px 5px;font-size:10px} }
+@media(max-width:520px){ nav.tabs{padding-left:2px;padding-right:2px;overflow-x:auto} nav.tabs button{padding:4px 4px;font-size:9.5px} }
+
+.field textarea{width:100%;padding:12px 13px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:14px;font-family:inherit;min-height:200px;resize:vertical}
+
+.cap-row{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:11px 14px;margin-bottom:7px}
+.cap-row.fut{opacity:.7}
+.cap-top{display:flex;align-items:center;gap:10px}
+.cap-m{font-weight:700;font-size:14px;min-width:88px}
+.cap-in{flex:1;min-width:0;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font-size:14px;text-align:right}
+.cap-st{font-size:12px;font-weight:700;white-space:nowrap;min-width:84px;text-align:right}
+.cap-sub{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:7px;font-size:11.5px;color:var(--muted)}
+.cap-sub b{color:var(--ink);font-weight:600}
 
 /* FAB */
 .fab{position:fixed;z-index:45;right:calc(50% - 260px + 18px);bottom:calc(env(safe-area-inset-bottom) + 74px);
@@ -273,7 +284,7 @@ nav.tabs .badge.show{display:grid}
   .brand h1{display:none}
   .metawrap{margin:14px 40px 4px;max-width:1180px}
   main{padding:6px 40px 0;max-width:1260px}
-  #view-ops,#view-ativos,#view-rel,#view-tarefas{max-width:900px}
+  #view-ops,#view-ativos,#view-rel,#view-tarefas,#view-capital{max-width:900px}
   .dcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px;align-items:start}
   .dcols > div{min-width:0}
   .dcols.tri{grid-template-rows:auto 1fr}
@@ -388,6 +399,7 @@ nav.tabs .badge.show{display:grid}
     <section class="view" id="view-mercado"></section>
     <section class="view" id="view-agro"></section>
     <section class="view" id="view-tarefas"></section>
+    <section class="view" id="view-capital"></section>
   </main>
 
   <button class="fab" id="fab" aria-label="Novo">+</button>
@@ -417,6 +429,10 @@ nav.tabs .badge.show{display:grid}
     <button class="tab" data-tab="agro">
       <svg viewBox="0 0 24 24"><path d="M12 21V9"/><path d="M12 9c0-3 2-5 5-5 0 3-2 5-5 5z"/><path d="M12 14c0-3-2-5-5-5 0 3 2 5 5 5z"/></svg>
       Agro
+    </button>
+    <button class="tab" data-tab="capital">
+      <svg viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M6 20v-6m6 6V8m6 12V4"/></svg>
+      Capital
     </button>
     <button class="tab" data-tab="tarefas">
       <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>
@@ -642,7 +658,9 @@ function initSB(){
 }
 
 function seedNow(){ const tk=(DB&&Array.isArray(DB.tarefas))?DB.tarefas:[]; DB = { meta:2000, metas:{}, caixa:0, tarefas:tk, ops: SEED.map(o=>({ id:uid(), ...o })) }; }
-function normalize(){ if(!Array.isArray(DB.ops)) DB.ops=[]; if(typeof DB.meta!=='number') DB.meta=2000; if(!DB.metas||typeof DB.metas!=='object') DB.metas={}; if(typeof DB.caixa!=='number') DB.caixa=0; DB.ops.forEach(o=>{ if(!o.id)o.id=uid(); }); if(!Array.isArray(DB.tarefas)) DB.tarefas=[]; DB.tarefas.forEach(t=>{ if(!t.id)t.id=uid(); }); }
+function normalize(){ if(!Array.isArray(DB.ops)) DB.ops=[]; if(typeof DB.meta!=='number') DB.meta=2000; if(!DB.metas||typeof DB.metas!=='object') DB.metas={}; if(typeof DB.caixa!=='number') DB.caixa=0; DB.ops.forEach(o=>{ if(!o.id)o.id=uid(); }); if(!DB.cap||typeof DB.cap!=='object') DB.cap={ini:{'2026':37750},cdi:{'2026':12.9},fl:{'2026':{'01':2067.47,'02':600,'03':0,'04':416.5,'05':-91.64,'06':113.76,'07':1802.68,'08':-1447.5,'09':2133.12,'10':-815.26,'11':2152.13}}};
+  if(!DB.cap.ini) DB.cap.ini={}; if(!DB.cap.fl) DB.cap.fl={};
+  if(!Array.isArray(DB.tarefas)) DB.tarefas=[]; DB.tarefas.forEach(t=>{ if(!t.id)t.id=uid(); }); }
 function cacheLocal(){ try{ localStorage.setItem(LSKEY, JSON.stringify(DB)); }catch(e){} }
 
 async function loadLocal(){
@@ -880,6 +898,128 @@ function renderMeta(){
 }
 
 /* ---------------- render: resumo ---------------- */
+
+/* ---- capital × CDI, ano a ano ----
+   Retorno = lucro realizado (operações encerradas) ÷ base média de capital (Dietz modificado: capital inicial + entradas/saídas,
+   cada uma pesada pelo tempo que ficou na conta; fluxos assumidos no dia 15). Posições abertas ficam no valor de entrada.
+   CDI = acumulado diário oficial do Banco Central (série 12), composto de 1º de jan até a data. */
+const pad2=n=>String(n).padStart(2,'0');
+const numStr=n=>String(Math.round(n*100)/100).replace('.',',');
+const CDIDATA={}; let CDIERR={};
+function cdiAcum(y,endIso){
+  const d=CDIDATA[y]; if(!d||!d.length) return null;
+  let a=1; for(const [dt,v] of d){ if(dt>endIso) break; a*=1+v/100; } return a-1;
+}
+async function cdiEnsure(y){
+  try{ const raw=JSON.parse(localStorage.getItem('cdi-'+y)||'null'); if(raw&&raw.d){ CDIDATA[y]=raw.d; if(Date.now()-raw.t<6*36e5) return; } }catch(e){}
+  try{
+    const r=await fetch(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados?formato=json&dataInicial=01/01/${y}&dataFinal=31/12/${y}`);
+    if(!r.ok) throw new Error('http '+r.status);
+    const j=await r.json();
+    const d=j.map(x=>{ const [dd,mm,yy]=x.data.split('/'); return [yy+'-'+mm+'-'+dd, parseFloat(x.valor)]; });
+    CDIDATA[y]=d; delete CDIERR[y];
+    try{ localStorage.setItem('cdi-'+y,JSON.stringify({t:Date.now(),d})); }catch(e){}
+    if(activeTab==='capital'||activeTab==='resumo') render();
+  }catch(e){ CDIERR[y]=true; }
+}
+function capAt(y,endIso){
+  const ini=DB.cap.ini[y]; if(ini==null) return null;
+  const T=Math.max(1,dDiff(endIso,y+'-01-01')+1), endM=+endIso.slice(5,7);
+  const fl=DB.cap.fl[y]||{}; let net=0, wsum=0;
+  for(let m=1;m<=endM;m++){ const f=+fl[pad2(m)]||0; if(!f) continue; const w=Math.min(1,Math.max(0,dDiff(endIso,y+'-'+pad2(m)+'-15')/T)); net+=f; wsum+=f*w; }
+  const ganho=closedOps().filter(o=>o.dataVenda.slice(0,4)===y&&o.dataVenda<=endIso).reduce((t,o)=>t+calc(o).resultadoRS,0);
+  const base=ini+wsum, r=base>0?ganho/base:0;
+  const cdi=cdiAcum(y,endIso);
+  return {ini,net,ganho,base,r,fim:ini+net+ganho,T,cdi,an:Math.pow(1+r,365/T)-1,am:Math.pow(1+r,30.4/T)-1,cdiRS:cdi!=null?base*cdi:null};
+}
+function capEndFor(y){ const cur=new Date().getFullYear(); return +y>cur?null:(+y===cur?tkToday():y+'-12-31'); }
+function capVsCdi(a){
+  if(!a||a.cdi==null) return {txt:'—',cls:'',beat:null};
+  const d=(a.r-a.cdi)*100, beat=d>=0;
+  return {beat,cls:beat?'pos':'neg',txt:(beat?'✓ +':'✗ −')+Math.abs(d).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' pp'};
+}
+function capCardHtml(y){
+  const yr=(y==='all')?String(new Date().getFullYear()):y, end=capEndFor(yr), a=end?capAt(yr,end):null;
+  if(!a) return `<div class="section-h">Rentabilidade da carteira · ${yr}</div><div class="card" id="capEdit" style="cursor:pointer"><div class="sub" style="color:var(--blue)">Abra a aba Capital e informe o capital inicial de ${yr} para acompanhar o retorno contra o CDI</div></div>`;
+  const vs=capVsCdi(a), mult=(a.cdi>0)?a.r/a.cdi:null;
+  return `<div class="section-h">Rentabilidade da carteira · ${yr}</div>
+    <div class="card hl" id="capEdit" style="cursor:pointer">
+      <div class="k">Retorno do capital no ano <span style="color:var(--muted2)">· ${a.T} dias · lucro realizado ÷ capital</span></div>
+      <div class="v num ${a.r>=0?'pos':'neg'}">${sign(a.r)}${pct(a.r)}</div>
+      <div class="sub">${a.cdi!=null?`CDI <b class="num" style="color:var(--ink)">${pct(a.cdi)}</b> · <b class="num ${vs.cls}">${vs.beat?'batendo':'abaixo d'+'o'} CDI (${vs.txt.replace(/^[✓✗] /,'')})</b>${mult!=null?` · ${mult.toLocaleString('pt-BR',{maximumFractionDigits:2})}× o CDI`:''}`:'CDI indisponível agora (sem conexão com o Banco Central)'}</div>
+      <div class="sub" style="color:var(--blue)">tocar para abrir o controle mês a mês</div>
+    </div>
+    <div class="grid2" style="margin-top:11px">
+      <div class="card"><div class="k">Lucro realizado no ano</div><div class="v num ${a.ganho>=0?'pos':'neg'}">${sign(a.ganho)}${brlc(a.ganho)}</div><div class="sub">operações encerradas em ${yr}</div></div>
+      <div class="card"><div class="k">Retorno anualizado</div><div class="v num">${pct(a.an,1)}</div><div class="sub num">${pct(a.am)} ao mês em média</div></div>
+    </div>`;
+}
+let capSel=String(new Date().getFullYear());
+function capYearsList(){
+  const cur=new Date().getFullYear(), s=new Set([String(cur),String(cur+1)]);
+  Object.keys(DB.cap.ini).forEach(y=>s.add(y)); DB.ops.forEach(o=>{ if(o.dataVenda) s.add(o.dataVenda.slice(0,4)); });
+  return [...s].filter(y=>+y>=2020).sort();
+}
+function renderCapital(){
+  const v=$('view-capital'), y=capSel, cur=new Date().getFullYear(), curM=new Date().getMonth()+1, today=tkToday();
+  cdiEnsure(y);
+  const ini=DB.cap.ini[y], fl=DB.cap.fl[y]||{}, end=capEndFor(y);
+  let h=`<div class="filterbar" style="margin:8px 0 4px">${capYearsList().map(k=>`<button class="chip ${k===y?'on':''}" data-capy="${k}">${k}</button>`).join('')}</div>`;
+  h+=`<div class="section-h">Capital inicial de ${y}</div>
+    <div class="tk-add"><input id="capIniIn" type="text" inputmode="decimal" placeholder="Quanto você tinha em 1º de janeiro de ${y}" value="${ini!=null?numStr(ini):''}"><button id="capIniBtn">Salvar</button></div>`;
+  const prev=DB.cap.ini[String(+y-1)];
+  if(ini==null && prev!=null){
+    const pe=capAt(String(+y-1),(+y-1)+'-12-31');
+    h+=`<button class="btn ghost" data-capcarry="1" style="width:100%;margin-bottom:12px">Usar o capital final de ${+y-1}: ${brl(pe.fim)}</button>`;
+  }
+  if(ini==null){ h+=`<div class="note">Informe o capital com que você começou ${y}. Depois lance as entradas e saídas de cada mês: o resultado vem sozinho das suas operações encerradas e o app compara com o CDI mês a mês.</div>`; v.innerHTML=h; return; }
+  const a=end?capAt(y,end):null;
+  if(a){
+    const vs=capVsCdi(a), mult=(a.cdi>0)?a.r/a.cdi:null;
+    h+=`<div class="section-h">${y===String(cur)?'Até hoje':'No ano'} · você está ${vs.beat==null?'—':vs.beat?'batendo o CDI':'abaixo do CDI'}</div>
+    <div class="card hl">
+      <div class="k">Retorno do capital <span style="color:var(--muted2)">· ${a.T} dias</span></div>
+      <div class="v num ${a.r>=0?'pos':'neg'}">${sign(a.r)}${pct(a.r)}</div>
+      <div class="sub">${a.cdi!=null?`CDI <b class="num" style="color:var(--ink)">${pct(a.cdi)}</b> · <b class="num ${vs.cls}">${vs.txt}</b>${mult!=null?` · ${mult.toLocaleString('pt-BR',{maximumFractionDigits:2})}× o CDI`:''}`:(CDIERR[y]?'Não consegui buscar o CDI no Banco Central agora.':'Buscando o CDI no Banco Central…')}</div>
+    </div>
+    <div class="grid2" style="margin-top:11px">
+      <div class="card"><div class="k">Lucro realizado</div><div class="v num ${a.ganho>=0?'pos':'neg'}">${sign(a.ganho)}${brlc(a.ganho)}</div><div class="sub">operações encerradas</div></div>
+      <div class="card"><div class="k">No CDI seria</div><div class="v num">${a.cdiRS!=null?brlc(a.cdiRS):'—'}</div><div class="sub">${a.cdiRS!=null?`diferença <b class="num ${a.ganho-a.cdiRS>=0?'pos':'neg'}">${sign(a.ganho-a.cdiRS)}${brlc(a.ganho-a.cdiRS)}</b>`:'mesmo capital, mesmo período'}</div></div>
+      <div class="card"><div class="k">Base média de capital</div><div class="v num">${brlc(a.base)}</div><div class="sub">${brlc(a.ini)} + entradas pesadas pelo tempo</div></div>
+      <div class="card"><div class="k">Capital agora</div><div class="v num">${brlc(a.fim)}</div><div class="sub">${brlc(a.ini)} ${a.net>=0?'+':'−'} ${brlc(Math.abs(a.net))} entradas + lucro</div></div>
+      <div class="card"><div class="k">Anualizado</div><div class="v num">${pct(a.an,1)}</div><div class="sub num">${pct(a.am)} ao mês em média</div></div>
+    </div>`;
+  }
+  h+=`<div class="section-h">Mês a mês · entradas (+) e saídas (−)</div>`;
+  for(let m=1;m<=12;m++){
+    const k=pad2(m), future=+y>cur||(+y===cur&&m>curM), f=fl[k];
+    let sub='<span>—</span>', st='';
+    if(!future){
+      const me=endOfMonth(y+'-'+k+'-01'), e=me<today?me:today, at=capAt(y,e), vs=capVsCdi(at);
+      const res=closedOps().filter(o=>o.dataVenda.slice(0,7)===y+'-'+k).reduce((t,o)=>t+calc(o).resultadoRS,0);
+      st=`<span class="cap-st ${vs.cls}">${vs.txt}</span>`;
+      sub=`<span>Resultado do mês <b class="num ${res>=0?'pos':'neg'}">${sign(res)}${brlc(res)}</b></span><span>Capital no fim <b class="num">${brlc(at.fim)}</b></span><span>Acumulado no ano <b class="num ${at.r>=0?'pos':'neg'}">${pct(at.r)}</b></span><span>CDI acumulado <b class="num">${at.cdi!=null?pct(at.cdi):'—'}</b></span>`;
+    }else{ st='<span class="cap-st" style="color:var(--muted2)">a vir</span>'; sub='<span>Mês ainda não fechado — pode lançar a entrada/saída prevista</span>'; }
+    h+=`<div class="cap-row ${future?'fut':''}"><div class="cap-top"><span class="cap-m">${MONF[m-1]}</span><input class="cap-in" type="text" inputmode="decimal" data-capm="${k}" placeholder="0,00" value="${f!=null&&f!==0?numStr(f):''}">${st}</div><div class="cap-sub">${sub}</div></div>`;
+  }
+  h+=`<div class="note">Como funciona: o resultado de cada mês vem das operações que você <b>encerrou</b> naquele mês (posições abertas ficam no valor de entrada). O retorno acumulado divide o lucro pelo capital médio do período, considerando cada entrada/saída no dia 15 do mês. O CDI é o acumulado oficial do Banco Central, atualizado sozinho. ✓ significa que você está acima do CDI até aquele mês.</div>`;
+  v.innerHTML=h;
+}
+async function capSetIni(y,val){ DB.cap.ini[y]=val; await save(); render(); toast('Capital inicial salvo'); }
+document.addEventListener('click',async e=>{
+  const yc=e.target.closest('[data-capy]'); if(yc){ capSel=yc.dataset.capy; renderCapital(); return; }
+  if(e.target.closest('#capIniBtn')){ const n=parseNum($('capIniIn').value); if(n==null||n<0){ toast('Informe um valor válido'); return; } await capSetIni(capSel,n); return; }
+  if(e.target.closest('[data-capcarry]')){ const pe=capAt(String(+capSel-1),(+capSel-1)+'-12-31'); if(pe) await capSetIni(capSel,Math.round(pe.fim*100)/100); return; }
+  if(e.target.closest('#capEdit')){ capSel=(resumoYear==='all')?String(new Date().getFullYear()):resumoYear; document.querySelector('[data-tab="capital"]').click(); return; }
+});
+document.addEventListener('keydown',e=>{ if(e.target.id==='capIniIn'&&e.key==='Enter') $('capIniBtn').click(); });
+document.addEventListener('change',async e=>{
+  const i=e.target.closest&&e.target.closest('[data-capm]'); if(!i) return;
+  const raw=i.value.trim(), y=capSel; DB.cap.fl[y]=DB.cap.fl[y]||{};
+  if(raw===''){ delete DB.cap.fl[y][i.dataset.capm]; }
+  else{ const n=parseNum(raw); if(n==null){ toast('Valor inválido'); renderCapital(); return; } DB.cap.fl[y][i.dataset.capm]=n; }
+  await save(); render(); toast('Salvo');
+});
 function renderResumo(){
   const y=resumoYear;
   const s=summaryFor(y);
@@ -895,7 +1035,8 @@ function renderResumo(){
   v.innerHTML=`
     <div class="filterbar" style="margin:8px 0 4px">${chips}</div>
     <div class="dcols"><div>
-    <div class="section-h">Desempenho · ${yl}</div>
+    ${capCardHtml(y)}
+    <div class="section-h">Operações encerradas · ${yl}</div>
     <div class="grid2">
       <div class="card hl">
         <div class="k">Resultado realizado <span style="color:var(--muted2)">· ${s.nClosed} encerradas</span></div>
@@ -903,24 +1044,14 @@ function renderResumo(){
         <div class="sub">${s.nClosed? `Taxa de acerto <b class="num" style="color:var(--ink)">${pct(s.hit,0)}</b> · ${s.wins} de ${s.nClosed} no positivo` : 'Nenhuma operação encerrada neste período'}</div>
       </div>
       <div class="card">
-        <div class="k">Retorno médio a.m.</div>
+        <div class="k">Rendimento por operação (a.m.)</div>
         <div class="v num ${s.amSimple>=0?'pos':'neg'}">${pct(s.amSimple)}</div>
-        <div class="sub">média simples</div>
+        <div class="sub">média simples · só enquanto aplicado, <b>não é o retorno da carteira</b></div>
       </div>
       <div class="card">
-        <div class="k">Retorno a.m. ponderado</div>
+        <div class="k">Rendimento por operação, ponderado</div>
         <div class="v num ${s.amWeighted>=0?'pos':'neg'}">${pct(s.amWeighted)}</div>
-        <div class="sub">pelo valor investido</div>
-      </div>
-      <div class="card">
-        <div class="k">Retorno sobre o capital investido</div>
-        <div class="v num ${cr.total>=0?'pos':'neg'}">${pct(cr.total)}</div>
-        <div class="sub">lucro ÷ valor aplicado nas encerradas</div>
-      </div>
-      <div class="card">
-        <div class="k">Retorno a.a. sobre o capital</div>
-        <div class="v num ${cr.aa>=0?'pos':'neg'}">${pct(cr.aa)}</div>
-        <div class="sub">ponderado por valor e tempo aplicado</div>
+        <div class="sub">pelo valor investido · idem</div>
       </div>
     </div>
 
@@ -1144,13 +1275,14 @@ function renderRel(){
 function render(){
   renderMeta();
   // a meta de lucro só faz sentido nas abas da carteira
-  { const mw=document.querySelector('.metawrap'); if(mw) mw.style.display=(activeTab==='mercado'||activeTab==='agro'||activeTab==='tarefas')?'none':''; }
+  { const mw=document.querySelector('.metawrap'); if(mw) mw.style.display=(activeTab==='mercado'||activeTab==='agro'||activeTab==='tarefas'||activeTab==='capital')?'none':''; }
   if(activeTab==='resumo') renderResumo();
   else if(activeTab==='ops') renderOps();
   else if(activeTab==='ativos') renderAtivos();
   else if(activeTab==='mercado') renderMercado();
   else if(activeTab==='agro') renderAgro();
   else if(activeTab==='tarefas') renderTarefas();
+  else if(activeTab==='capital') renderCapital();
   else renderRel();
   tkBadge();
 }
@@ -1780,7 +1912,7 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
   $('view-'+activeTab).classList.add('active');
-  $('fab').style.display = (activeTab==='mercado'||activeTab==='agro') ? 'none' : '';
+  $('fab').style.display = (activeTab==='mercado'||activeTab==='agro'||activeTab==='capital') ? 'none' : '';
   render();
 });
 $('fab').onclick=()=>{ if(activeTab==='tarefas') openTk(null); else openForm(null); };
@@ -1795,7 +1927,7 @@ document.addEventListener('click',e=>{
   const cx=e.target.closest('#caixaCard'); if(cx){ editCaixa(); return; }
   const yr=e.target.closest('[data-yr]'); if(yr){ resumoYear=yr.dataset.yr; render(); return; }
   const ayr=e.target.closest('[data-ayr]'); if(ayr){ ativoYear=ayr.dataset.ayr; renderAtivos(); return; }
-  const chip=e.target.closest('.chip'); if(chip){ opFilter=chip.dataset.f; renderOps(); return; }
+  const chip=e.target.closest('.chip'); if(chip && chip.dataset.f!==undefined){ opFilter=chip.dataset.f; renderOps(); return; }
   const rv=e.target.closest('[data-rv]'); if(rv){ relView=rv.dataset.rv; renderRel(); return; }
   const sm=e.target.closest('[data-sm]'); if(sm){ seasonMetric=sm.dataset.sm; renderRel(); return; }
 });
@@ -1940,7 +2072,7 @@ document.addEventListener('visibilitychange', async()=>{
 });
 
 /* ---------------- boot ---------------- */
-(async()=>{ await load(); render(); renderAuthUI(); mkLoad(); })();
+(async()=>{ await load(); render(); renderAuthUI(); mkLoad(); cdiEnsure(String(new Date().getFullYear())); })();
 </script>
 </body>
 </html>
