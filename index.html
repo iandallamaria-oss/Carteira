@@ -910,16 +910,18 @@ function cdiAcum(y,endIso){
   const d=CDIDATA[y]; if(!d||!d.length) return null;
   let a=1; for(const [dt,v] of d){ if(dt>endIso) break; a*=1+v/100; } return a-1;
 }
-async function cdiEnsure(y){
-  try{ const raw=JSON.parse(localStorage.getItem('cdi-'+y)||'null'); if(raw&&raw.d){ CDIDATA[y]=raw.d; if(Date.now()-raw.t<6*36e5) return; } }catch(e){}
+async function cdiEnsure(y,force){
+  try{ const raw=JSON.parse(localStorage.getItem('cdi-'+y)||'null'); if(raw&&raw.d){ CDIDATA[y]=raw.d; if(!force&&Date.now()-raw.t<3*36e5) return; } }catch(e){}
   try{
     const r=await fetch(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados?formato=json&dataInicial=01/01/${y}&dataFinal=31/12/${y}`);
     if(!r.ok) throw new Error('http '+r.status);
     const j=await r.json();
     const d=j.map(x=>{ const [dd,mm,yy]=x.data.split('/'); return [yy+'-'+mm+'-'+dd, parseFloat(x.valor)]; });
+    const old=CDIDATA[y]; const mudou=!old||old.length!==d.length||(d.length&&old[old.length-1][0]!==d[d.length-1][0]);
     CDIDATA[y]=d; delete CDIERR[y];
     try{ localStorage.setItem('cdi-'+y,JSON.stringify({t:Date.now(),d})); }catch(e){}
-    if(activeTab==='capital'||activeTab==='resumo') render();
+    const ae=document.activeElement; const digitando=ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA');
+    if(mudou&&!digitando&&(activeTab==='capital'||activeTab==='resumo')) render();
   }catch(e){ CDIERR[y]=true; }
 }
 function capAt(y,endIso){
@@ -932,6 +934,7 @@ function capAt(y,endIso){
   const cdi=cdiAcum(y,endIso);
   return {ini,net,ganho,base,r,fim:ini+net+ganho,T,cdi,an:Math.pow(1+r,365/T)-1,am:Math.pow(1+r,30.4/T)-1,cdiRS:cdi!=null?base*cdi:null};
 }
+function cdiUntil(y){ const d=CDIDATA[y]; if(!d||!d.length) return ''; const x=d[d.length-1][0]; return x.slice(8)+'/'+x.slice(5,7); }
 function capEndFor(y){ const cur=new Date().getFullYear(); return +y>cur?null:(+y===cur?tkToday():y+'-12-31'); }
 function capVsCdi(a){
   if(!a||a.cdi==null) return {txt:'—',cls:'',beat:null};
@@ -980,7 +983,7 @@ function renderCapital(){
     <div class="card hl">
       <div class="k">Retorno do capital <span style="color:var(--muted2)">· ${a.T} dias</span></div>
       <div class="v num ${a.r>=0?'pos':'neg'}">${sign(a.r)}${pct(a.r)}</div>
-      <div class="sub">${a.cdi!=null?`CDI <b class="num" style="color:var(--ink)">${pct(a.cdi)}</b> · <b class="num ${vs.cls}">${vs.txt}</b>${mult!=null?` · ${mult.toLocaleString('pt-BR',{maximumFractionDigits:2})}× o CDI`:''}`:(CDIERR[y]?'Não consegui buscar o CDI no Banco Central agora.':'Buscando o CDI no Banco Central…')}</div>
+      <div class="sub">${a.cdi!=null?`CDI <b class="num" style="color:var(--ink)">${pct(a.cdi)}</b> <span style="color:var(--muted2)">(oficial até ${cdiUntil(y)})</span> · <b class="num ${vs.cls}">${vs.txt}</b>${mult!=null?` · ${mult.toLocaleString('pt-BR',{maximumFractionDigits:2})}× o CDI`:''}`:(CDIERR[y]?'Não consegui buscar o CDI no Banco Central agora.':'Buscando o CDI no Banco Central…')}</div>
     </div>
     <div class="grid2" style="margin-top:11px">
       <div class="card"><div class="k">Lucro realizado</div><div class="v num ${a.ganho>=0?'pos':'neg'}">${sign(a.ganho)}${brlc(a.ganho)}</div><div class="sub">operações encerradas</div></div>
@@ -2072,6 +2075,17 @@ document.addEventListener('visibilitychange', async()=>{
 });
 
 /* ---------------- boot ---------------- */
+// atualização automática: ao voltar para o app, a cada 30 min e na virada do dia (CDI do Banco Central + datas de tarefas)
+let lastDay=tkToday();
+function autoTick(){
+  if(document.visibilityState!=='visible') return;
+  const d=tkToday(), virou=d!==lastDay; lastDay=d;
+  cdiEnsure(String(new Date().getFullYear()), virou);
+  const ae=document.activeElement; const digitando=ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA');
+  if(virou&&!digitando){ render(); toast('Novo dia — números atualizados'); }
+}
+document.addEventListener('visibilitychange',autoTick);
+setInterval(autoTick,30*60*1000);
 (async()=>{ await load(); render(); renderAuthUI(); mkLoad(); cdiEnsure(String(new Date().getFullYear())); })();
 </script>
 </body>
