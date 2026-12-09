@@ -474,6 +474,11 @@ nav.tabs .badge.show{display:grid}
       <input id="f-cc" type="text" inputmode="decimal" placeholder="0,00">
     </div>
   </div>
+  <div class="field">
+    <label>Preço médio de compra (R$) <span style="color:var(--muted2)">opc. — usado pelo vigia da Mesa</span></label>
+    <input id="f-pm" type="text" inputmode="decimal" placeholder="0,00">
+    <div id="f-pm-dica" style="font-size:12px;color:var(--muted2);margin-top:4px"></div>
+  </div>
 
   <div class="subhead">Encerramento <span style="text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted2)">— preencha ao vender</span></div>
   <div class="row2">
@@ -1179,6 +1184,7 @@ function renderOps(){
           </div>
           <div class="op-meta">
             <span>Desde ${fmtDate(o.dataCompra)}</span>
+            ${o.precoMedio?`<span>PM <b class="num">${brlc(o.precoMedio)}</b></span>`:''}
             ${c.dias!=null?`<span>há <b>${c.dias}</b>d</span>`:''}
             <span class="badge open">Em aberto</span>
           </div>
@@ -1551,12 +1557,13 @@ function openForm(id){
     $('f-ativo').value=o.ativo||''; $('f-cat').value=o.categoria||'Ação BR';
     $('f-dc').value=o.dataCompra||''; $('f-vi').value=o.valorInvestido!=null?(''+o.valorInvestido).replace('.',','):'';
     $('f-cc').value=o.corretagem?(''+o.corretagem).replace('.',','):'';
+    $('f-pm').value=o.precoMedio?(''+o.precoMedio).replace('.',','):'';
     $('f-dv').value=o.dataVenda||''; $('f-vv').value=o.valorVenda!=null?(''+o.valorVenda).replace('.',','):'';
     $('f-tv').value=o.taxaVenda?(''+o.taxaVenda).replace('.',','):'';
     $('deleteRow').style.display='flex';
   }else{
     t.textContent='Nova operação';
-    ['f-ativo','f-dc','f-vi','f-cc','f-dv','f-vv','f-tv'].forEach(k=>$(k).value='');
+    ['f-ativo','f-dc','f-vi','f-cc','f-pm','f-dv','f-vv','f-tv'].forEach(k=>$(k).value='');
     $('f-cat').value='Ação BR';
     $('f-dc').value=new Date().toISOString().slice(0,10);
     $('deleteRow').style.display='none';
@@ -1571,12 +1578,15 @@ function readForm(){
     ativo:$('f-ativo').value.trim(), categoria:$('f-cat').value,
     dataCompra:$('f-dc').value||null, valorInvestido:parseNum($('f-vi').value),
     corretagem:parseNum($('f-cc').value)||0,
+    precoMedio:parseNum($('f-pm').value)||null,
     dataVenda:$('f-dv').value||null, valorVenda:parseNum($('f-vv').value),
     taxaVenda:parseNum($('f-tv').value)||0,
   };
 }
 function updatePreview(){
   const o=readForm(); const c=calc(o); const box=$('preview');
+  const dica=$('f-pm-dica');
+  if(dica) dica.textContent=(o.precoMedio>0 && o.valorInvestido>0)?`≈ ${(o.valorInvestido/o.precoMedio).toLocaleString('pt-BR',{maximumFractionDigits:2})} unidades`:'';
   if(c.closed){
     box.classList.add('show');
     box.innerHTML=`<div class="pl">Prévia do resultado</div>
@@ -1586,7 +1596,7 @@ function updatePreview(){
       <div class="prow"><span>Período</span><b class="num">${c.dias} dias</b></div>`;
   }else{ box.classList.remove('show'); box.innerHTML=''; }
 }
-['f-vi','f-cc','f-dv','f-vv','f-tv','f-dc'].forEach(k=>{
+['f-vi','f-cc','f-pm','f-dv','f-vv','f-tv','f-dc'].forEach(k=>{
   document.addEventListener('input',e=>{ if(e.target && e.target.id===k) updatePreview(); });
 });
 
